@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Login</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1d2433;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(50, 137, 255, 0.14), transparent 28%),
+        linear-gradient(135deg, #f4f7fb 0%, #e8f1ee 100%);
+    }
+
+    main {
+      width: min(92vw, 390px);
+      padding: 32px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(29, 36, 51, 0.08);
+      border-radius: 8px;
+      box-shadow: 0 24px 70px rgba(31, 42, 68, 0.14);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+
+    p {
+      margin: 0 0 24px;
+      color: #5f6b7a;
+      line-height: 1.5;
+    }
+
+    form {
+      display: grid;
+      gap: 18px;
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+      font-weight: 700;
+      color: #2f3948;
+    }
+
+    input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid #cbd4df;
+      border-radius: 6px;
+      font: inherit;
+      color: #1d2433;
+      background: #ffffff;
+    }
+
+    input:focus {
+      outline: 3px solid rgba(50, 137, 255, 0.18);
+      border-color: #3289ff;
+    }
+
+    button {
+      min-height: 46px;
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      font-weight: 700;
+      color: #ffffff;
+      background: #176b5b;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #115749;
+    }
+
+    .link-button {
+      min-height: auto;
+      padding: 0;
+      border: 0;
+      color: #176b5b;
+      background: transparent;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    .link-button:hover {
+      color: #115749;
+      background: transparent;
+    }
+
+    .message {
+      min-height: 22px;
+      margin: 0;
+      font-weight: 700;
+      color: #b42318;
+    }
+
+    .message.success {
+      color: #176b5b;
+    }
+
+    .panel[hidden] {
+      display: none;
+    }
+
+    .welcome {
+      display: none;
+      padding: 20px;
+      border-radius: 8px;
+      background: #e9f8f0;
+      color: #145239;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .hint {
+      margin-top: 20px;
+      margin-bottom: 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel" id="login-panel">
+      <h1>Login</h1>
+      <p>Enter your username and password to continue.</p>
+
+      <form id="login-form">
+        <label>
+          Username
+          <input id="login-username" name="username" type="text" autocomplete="username" required>
+        </label>
+
+        <label>
+          Password
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+
+        <p class="message" id="login-message" aria-live="polite"></p>
+        <button type="submit">Log in</button>
+      </form>
+
+      <p class="hint">
+        New user?
+        <button class="link-button" id="show-register" type="button">Register now</button>
+      </p>
+    </section>
+
+    <section class="panel" id="register-panel" hidden>
+      <h1>Register</h1>
+      <p>Create a username and password, then log in to continue.</p>
+
+      <form id="register-form">
+        <label>
+          Username
+          <input id="register-username" name="username" type="text" autocomplete="username" required>
+        </label>
+
+        <label>
+          Password
+          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="6" required>
+        </label>
+
+        <p class="message" id="register-message" aria-live="polite"></p>
+        <button type="submit">Register</button>
+      </form>
+
+      <p class="hint">
+        Already registered?
+        <button class="link-button" id="show-login" type="button">Login now</button>
+      </p>
+    </section>
+
+    <section class="welcome" id="welcome-panel" aria-live="polite"></section>
+  </main>
+
+  <script>
+    const USERS_STORAGE_KEY = "simple-login-users";
+
+    const loginForm = document.querySelector("#login-form");
+    const loginPanel = document.querySelector("#login-panel");
+    const registerForm = document.querySelector("#register-form");
+    const registerPanel = document.querySelector("#register-panel");
+    const welcomePanel = document.querySelector("#welcome-panel");
+    const loginMessage = document.querySelector("#login-message");
+    const registerMessage = document.querySelector("#register-message");
+    const showRegisterButton = document.querySelector("#show-register");
+    const showLoginButton = document.querySelector("#show-login");
+
+    const getUsers = () => JSON.parse(localStorage.getItem(USERS_STORAGE_KEY)) || [];
+    const saveUsers = (users) => localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+
+    const showPanel = (panelName) => {
+      loginPanel.hidden = panelName !== "login";
+      registerPanel.hidden = panelName !== "register";
+      welcomePanel.style.display = "none";
+      loginMessage.textContent = "";
+      registerMessage.textContent = "";
+      loginMessage.classList.remove("success");
+      registerMessage.classList.remove("success");
+    };
+
+    showRegisterButton.addEventListener("click", () => {
+      showPanel("register");
+      document.querySelector("#register-username").focus();
+    });
+
+    showLoginButton.addEventListener("click", () => {
+      showPanel("login");
+      document.querySelector("#login-username").focus();
+    });
+
+    registerForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const username = document.querySelector("#register-username").value.trim();
+      const password = document.querySelector("#register-password").value;
+      const users = getUsers();
+      const userExists = users.some((user) => user.username.toLowerCase() === username.toLowerCase());
+
+      registerMessage.classList.remove("success");
+
+      if (!username) {
+        registerMessage.textContent = "Please enter a username.";
+        return;
+      }
+
+      if (password.length < 6) {
+        registerMessage.textContent = "Password must be at least 6 characters.";
+        return;
+      }
+
+      if (userExists) {
+        registerMessage.textContent = "That username is already registered.";
+        return;
+      }
+
+      users.push({ username, password });
+      saveUsers(users);
+      registerForm.reset();
+      registerMessage.classList.add("success");
+      registerMessage.textContent = "Registration successful. Use Login now to continue.";
+    });
+
+    loginForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const username = document.querySelector("#login-username").value.trim();
+      const password = document.querySelector("#login-password").value;
+      const users = getUsers();
+      const matchingUser = users.find((user) => user.username === username && user.password === password);
+
+      loginMessage.classList.remove("success");
+
+      if (matchingUser) {
+        loginPanel.style.display = "none";
+        welcomePanel.style.display = "block";
+        welcomePanel.textContent = `Welcome, ${username}! You have successfully logged in.`;
+        return;
+      }
+
+      loginMessage.textContent = "Invalid username or password. Please try again.";
+    });
+  </script>
+</body>
+</html>
