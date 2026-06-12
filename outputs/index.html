@@ -111,6 +111,14 @@
       color: #176b5b;
     }
 
+    .reset-link {
+      display: none;
+      margin-top: -8px;
+      color: #176b5b;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
     .panel[hidden] {
       display: none;
     }
@@ -154,6 +162,10 @@
       </form>
 
       <p class="hint">
+        <button class="link-button" id="show-forgot-password" type="button">Forgot password?</button>
+      </p>
+
+      <p class="hint">
         New user?
         <button class="link-button" id="show-register" type="button">Register now</button>
       </p>
@@ -167,6 +179,11 @@
         <label>
           Username
           <input id="register-username" name="username" type="text" autocomplete="username" required>
+        </label>
+
+        <label>
+          Email
+          <input id="register-email" name="email" type="email" autocomplete="email" required>
         </label>
 
         <label>
@@ -184,33 +201,111 @@
       </p>
     </section>
 
+    <section class="panel" id="forgot-panel" hidden>
+      <h1>Forgot password</h1>
+      <p>Enter your registered email address to receive a reset link.</p>
+
+      <form id="forgot-form">
+        <label>
+          Email
+          <input id="forgot-email" name="email" type="email" autocomplete="email" required>
+        </label>
+
+        <p class="message" id="forgot-message" aria-live="polite"></p>
+        <a class="reset-link" id="demo-reset-link" href="#">Open reset link</a>
+        <button type="submit">Send reset link</button>
+      </form>
+
+      <p class="hint">
+        Remembered it?
+        <button class="link-button" id="forgot-login" type="button">Login now</button>
+      </p>
+    </section>
+
+    <section class="panel" id="reset-panel" hidden>
+      <h1>Reset password</h1>
+      <p>Choose a new password for your account.</p>
+
+      <form id="reset-form">
+        <label>
+          New password
+          <input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="6" required>
+        </label>
+
+        <p class="message" id="reset-message" aria-live="polite"></p>
+        <button type="submit">Reset password</button>
+      </form>
+
+      <p class="hint">
+        Back to
+        <button class="link-button" id="reset-login" type="button">Login now</button>
+      </p>
+    </section>
+
     <section class="welcome" id="welcome-panel" aria-live="polite"></section>
   </main>
 
   <script>
     const USERS_STORAGE_KEY = "simple-login-users";
+    const RESET_TOKENS_STORAGE_KEY = "simple-login-reset-tokens";
 
     const loginForm = document.querySelector("#login-form");
     const loginPanel = document.querySelector("#login-panel");
     const registerForm = document.querySelector("#register-form");
     const registerPanel = document.querySelector("#register-panel");
+    const forgotForm = document.querySelector("#forgot-form");
+    const forgotPanel = document.querySelector("#forgot-panel");
+    const resetForm = document.querySelector("#reset-form");
+    const resetPanel = document.querySelector("#reset-panel");
     const welcomePanel = document.querySelector("#welcome-panel");
     const loginMessage = document.querySelector("#login-message");
     const registerMessage = document.querySelector("#register-message");
+    const forgotMessage = document.querySelector("#forgot-message");
+    const resetMessage = document.querySelector("#reset-message");
+    const demoResetLink = document.querySelector("#demo-reset-link");
     const showRegisterButton = document.querySelector("#show-register");
     const showLoginButton = document.querySelector("#show-login");
+    const showForgotPasswordButton = document.querySelector("#show-forgot-password");
+    const forgotLoginButton = document.querySelector("#forgot-login");
+    const resetLoginButton = document.querySelector("#reset-login");
+
+    let currentResetToken = "";
 
     const getUsers = () => JSON.parse(localStorage.getItem(USERS_STORAGE_KEY)) || [];
     const saveUsers = (users) => localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+    const getResetTokens = () => JSON.parse(localStorage.getItem(RESET_TOKENS_STORAGE_KEY)) || {};
+    const saveResetTokens = (tokens) => localStorage.setItem(RESET_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
 
     const showPanel = (panelName) => {
+      loginPanel.style.display = "";
       loginPanel.hidden = panelName !== "login";
       registerPanel.hidden = panelName !== "register";
+      forgotPanel.hidden = panelName !== "forgot";
+      resetPanel.hidden = panelName !== "reset";
       welcomePanel.style.display = "none";
       loginMessage.textContent = "";
       registerMessage.textContent = "";
+      forgotMessage.textContent = "";
+      resetMessage.textContent = "";
+      demoResetLink.style.display = "none";
       loginMessage.classList.remove("success");
       registerMessage.classList.remove("success");
+      forgotMessage.classList.remove("success");
+      resetMessage.classList.remove("success");
+    };
+
+    const openResetLink = (token) => {
+      const resetTokens = getResetTokens();
+
+      if (!resetTokens[token]) {
+        showPanel("forgot");
+        forgotMessage.textContent = "That reset link is invalid or has expired.";
+        return;
+      }
+
+      currentResetToken = token;
+      showPanel("reset");
+      document.querySelector("#reset-password").focus();
     };
 
     showRegisterButton.addEventListener("click", () => {
@@ -223,18 +318,41 @@
       document.querySelector("#login-username").focus();
     });
 
+    showForgotPasswordButton.addEventListener("click", () => {
+      showPanel("forgot");
+      document.querySelector("#forgot-email").focus();
+    });
+
+    forgotLoginButton.addEventListener("click", () => {
+      showPanel("login");
+      document.querySelector("#login-username").focus();
+    });
+
+    resetLoginButton.addEventListener("click", () => {
+      history.replaceState(null, "", location.pathname);
+      showPanel("login");
+      document.querySelector("#login-username").focus();
+    });
+
     registerForm.addEventListener("submit", (event) => {
       event.preventDefault();
 
       const username = document.querySelector("#register-username").value.trim();
+      const email = document.querySelector("#register-email").value.trim().toLowerCase();
       const password = document.querySelector("#register-password").value;
       const users = getUsers();
       const userExists = users.some((user) => user.username.toLowerCase() === username.toLowerCase());
+      const emailExists = users.some((user) => user.email === email);
 
       registerMessage.classList.remove("success");
 
       if (!username) {
         registerMessage.textContent = "Please enter a username.";
+        return;
+      }
+
+      if (!email) {
+        registerMessage.textContent = "Please enter an email address.";
         return;
       }
 
@@ -248,11 +366,75 @@
         return;
       }
 
-      users.push({ username, password });
+      if (emailExists) {
+        registerMessage.textContent = "That email is already registered.";
+        return;
+      }
+
+      users.push({ username, email, password });
       saveUsers(users);
       registerForm.reset();
       registerMessage.classList.add("success");
       registerMessage.textContent = "Registration successful. Use Login now to continue.";
+    });
+
+    forgotForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const email = document.querySelector("#forgot-email").value.trim().toLowerCase();
+      const users = getUsers();
+      const matchingUser = users.find((user) => user.email === email);
+
+      forgotMessage.classList.remove("success");
+      demoResetLink.style.display = "none";
+
+      if (!matchingUser) {
+        forgotMessage.textContent = "No account was found for that email address.";
+        return;
+      }
+
+      const token = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const resetTokens = getResetTokens();
+      resetTokens[token] = email;
+      saveResetTokens(resetTokens);
+
+      const resetUrl = `${location.href.split("#")[0]}#reset=${encodeURIComponent(token)}`;
+      demoResetLink.href = resetUrl;
+      demoResetLink.style.display = "block";
+      forgotMessage.classList.add("success");
+      forgotMessage.textContent = "Reset link generated. Open it to set a new password.";
+    });
+
+    resetForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const password = document.querySelector("#reset-password").value;
+      const resetTokens = getResetTokens();
+      const email = resetTokens[currentResetToken];
+      const users = getUsers();
+      const userIndex = users.findIndex((user) => user.email === email);
+
+      resetMessage.classList.remove("success");
+
+      if (!email || userIndex === -1) {
+        resetMessage.textContent = "That reset link is invalid or has expired.";
+        return;
+      }
+
+      if (password.length < 6) {
+        resetMessage.textContent = "Password must be at least 6 characters.";
+        return;
+      }
+
+      users[userIndex].password = password;
+      delete resetTokens[currentResetToken];
+      saveUsers(users);
+      saveResetTokens(resetTokens);
+      resetForm.reset();
+      history.replaceState(null, "", location.pathname);
+      showPanel("login");
+      loginMessage.classList.add("success");
+      loginMessage.textContent = "Password reset successful. Log in with your new password.";
     });
 
     loginForm.addEventListener("submit", (event) => {
@@ -273,6 +455,19 @@
       }
 
       loginMessage.textContent = "Invalid username or password. Please try again.";
+    });
+
+    const initialResetToken = new URLSearchParams(location.hash.slice(1)).get("reset");
+    if (initialResetToken) {
+      openResetLink(initialResetToken);
+    }
+
+    window.addEventListener("hashchange", () => {
+      const resetToken = new URLSearchParams(location.hash.slice(1)).get("reset");
+
+      if (resetToken) {
+        openResetLink(resetToken);
+      }
     });
   </script>
 </body>
